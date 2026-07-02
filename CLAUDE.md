@@ -2,119 +2,137 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Status: not yet implemented.** This directory is currently empty. This file documents the
-> intended architecture, agreed with the user, so implementation follows the established sibling
-> project patterns (`../tempest_weather`, `../awning_protector`) rather than inventing new ones.
+> **Status: in progress.** See `STATUS.md`/`PLAN.md` for current sprint. Sprints 0–1 (scaffolding,
+> sensor driver) are done; API, LCD display, hardware docs, and CI/CD are not yet built.
 
 ## Purpose
-Local HTTP API service, running on a Raspberry Pi Zero, that reads UV/ambient-light data from a
-Waveshare LTR390-UV sensor over I2C and shows the current reading on an attached Hosyond I2C 1602
+Local HTTP API service, running on a Raspberry Pi Zero, that reads UV index/ambient-light data from
+a Waveshare LTR390-UV sensor over I2C and shows the current reading on an attached Hosyond I2C 1602
 LCD display.
 
 ## Stack
 - Python 3.9, FastAPI, uvicorn
 - Dependency management: `pipenv`
-- I2C: `smbus2` (sensor) + `RPLCD` (LCD), both Linux-only (`sys_platform == 'linux'` markers in
-  `Pipfile` so `pipenv install` still works on macOS dev machines without the hardware libs)
+- I2C: `smbus2` (sensor) + `RPLCD` (LCD), both Linux-only. **Note**: the `Pipfile` uses pipenv's
+  `sys_platform = "== 'linux'"` shorthand key rather than tempest_weather's `markers = "sys_platform
+  == 'linux'"` inline-table form — the `markers` key crashes dependency resolution on the locally
+  installed pipenv (2025.0.4, `Invalid requirement: 'RPLCD*'`); the shorthand produces an identical
+  lockfile marker and avoids the bug.
+- **No Docker** — systemd-only deployment (Pi Zero is resource-constrained; the sibling projects'
+  Docker paths aren't actually used in production either).
 
-## Planned Architecture
-
-Modeled directly on `../tempest_weather` (FastAPI app + optional LCD display + CI/CD) since the
-LCD hardware (Hosyond PCF8574-backpack 16x2) is identical to that project's — reuse
-`app/display.py`'s guarded-hardware pattern rather than redesigning it.
+## Architecture
 
 ```
 app/
-  sensor.py     # LTR390-UV I2C driver: reads UV index / ambient light, in-memory state, polling loop
-  api.py        # FastAPI app, lifespan (starts sensor poller + display), REST endpoints
-  display.py    # optional I2C 1602 LCD status display (no-op if absent) — port from tempest_weather
-main.py         # uvicorn entry point
-Dockerfile
-docker-compose.yml
+  sensor.py     # LTR390-UV I2C driver: reads UV index / ambient light, in-memory state, polling loop [done]
+  api.py        # FastAPI app, lifespan (starts sensor poller + display), REST endpoints [not built]
+  display.py    # optional I2C 1602 LCD status display (no-op if absent) — port from tempest_weather [not built]
+main.py         # uvicorn entry point, port 8768
 deploy/
-  uv-sensor.service        # systemd unit for production Pi deployment
+  uv-sensor.service        # systemd unit for production Pi deployment [not built]
 scripts/
-  cicd_update.py           # CI/CD polling script (stdlib only)
-  run_cicd.sh               # executable wrapper; sets ENVIRONMENT=production
+  cicd_update.py           # CI/CD polling script (stdlib only) [not built]
+  run_cicd.sh              # executable wrapper; sets ENVIRONMENT=production [not built]
+  run_cicd_boot.sh         # @reboot wrapper; bypasses CICD_INTERVAL_MINUTES [not built]
 tests/          # pytest test suite
 conftest.py     # adds project root to sys.path for test imports
-README-PI.md    # Raspberry Pi hardware + OS setup instructions (LTR390-UV wiring, LCD wiring, I2C enable)
+README-PI.md    # Raspberry Pi hardware + OS setup instructions [not built]
 ```
 
-**Sensor pattern (to build)**: `app/sensor.py` should own the I2C connection to the LTR390-UV over
-`smbus2`, run a polling loop (thread or asyncio task) that updates an in-memory state dict, and
-expose a `get_state()` accessor — mirroring `tempest_weather/app/listener.py`'s
-state-store-plus-accessor shape rather than reading the sensor directly in request handlers.
+**Sensor pattern** (`app/sensor.py`, done): raw I2C register driver over `smbus2` for the Lite-On
+LTR-390UV-01 chip, plus a state store mirroring `tempest_weather/app/listener.py`'s
+lock-guarded-dict + `threading.Event` + daemon-thread + `get_state()`/`subscribe()`/`unsubscribe()`
+shape. Hardware access is fully guarded (missing `smbus2`, absent sensor, or a failed I2C read all
+log-and-return rather than raising), matching `app/display.py`'s contract in the sibling project.
+
+Register map (I2C address `0x53`):
+
+| Register | Addr | Purpose |
+|---|---|---|
+| `MAIN_CTRL` | `0x00` | enable + ALS/UVS mode select |
+| `MEAS_RATE` | `0x04` | resolution (bits 6:4) + measurement interval (bits 2:0) |
+| `GAIN` | `0x05` | ALS/UVS gain |
+| `PART_ID` | `0x06` | device ID — read once at init to confirm the sensor is present |
+| `MAIN_STATUS` | `0x07` | data-ready bit (unused — driver just sleeps the poll interval) |
+| `ALSDATA` | `0x0D`–`0x0F` | 3-byte little-endian ambient light reading |
+| `UVSDATA` | `0x10`–`0x12` | 3-byte little-endian UV reading |
+
+The driver hardcodes Gain=18x / Resolution=20-bit(400ms) at init (`MAIN_CTRL_UVS_MODE`,
+`MEAS_RATE_20BIT_500MS`, `GAIN_18X` in `app/sensor.py`) and uses Lite-On's reference sensitivity
+constants for that exact config (`UV_SENSITIVITY = 2300.0` counts/UVI; lux via
+`0.6 * raw_als / (18 * 4)`) rather than a runtime-configurable gain/resolution with scaling math.
 
 **Display pattern (to reuse)**: Port `tempest_weather/app/display.py` as-is where possible — same
 Hosyond PCF8574 LCD, same guarded-import (`RPLCD` optional), same "never raise into the caller"
 contract. Replace the weather-specific `format_lines()` body with UV index / lux / sensor-health
 fields; keep `LCD_ENABLED` / `LCD_I2C_ADDRESS` / `LCD_I2C_PORT` / `LCD_UPDATE_SECONDS` env vars.
 
-**API pattern (to build)**: FastAPI `lifespan` starts the sensor poller then attempts
+**API pattern (to build)**: FastAPI `lifespan` starts `sensor.start_sensor()` then attempts
 `start_display()` inside a try/except so a missing/failed LCD never blocks the API from serving —
-same as `tempest_weather/app/api.py`'s `lifespan`.
+same as `tempest_weather/app/api.py`'s `lifespan`. Endpoints: `/health`, `/uv/latest`, `/uv/stream`
+(SSE, via `app/sensor.py`'s `subscribe`/`unsubscribe`).
 
 ## Hardware
 - Raspberry Pi Zero (I2C bus enabled via `raspi-config`)
-- Waveshare LTR390-UV sensor (I2C, UV index + ambient light)
-- Hosyond I2C 1602 LCD (PCF8574 backpack) — same part as `tempest_weather`'s display; see
-  `tempest_weather/README-LCD.md` and `README-LCD-RPI-Connections.png` for wiring reference
-- `README-PI.md` (to write) should cover: enabling I2C, wiring both devices onto the same I2C bus
-  (distinct addresses), confirming both are visible via `i2cdetect -y 1`, and Pi OS setup —
-  following the structure of `tempest_weather/README-PI.md`
+- Waveshare LTR390-UV sensor (I2C address `0x53`, UV index + ambient light)
+- Hosyond I2C 1602 LCD (PCF8574 backpack, address `0x27` or `0x3f`) — same part as
+  `tempest_weather`'s display; see `tempest_weather/README-LCD.md` and
+  `README-LCD-RPI-Connections.png` for wiring reference. No address conflict with the sensor —
+  both can share I2C bus 1.
+- `README-PI.md` (to write) should cover: enabling I2C, wiring both devices onto the same I2C bus,
+  confirming both are visible via `i2cdetect -y 1`, and Pi OS setup — following the structure of
+  `tempest_weather/README-PI.md`
 
-## Running (planned)
+## Running
 
-### Native (Raspberry Pi)
+### Native (macOS dev or Raspberry Pi)
 ```bash
 pipenv install
 pipenv run python main.py
 ```
-
-### Docker
-```bash
-docker compose build
-docker compose up
-```
+Serves on port `8768` (siblings use 8765–8767). On macOS, `smbus2`/`RPLCD` are absent (Linux-only
+markers) so the sensor/display both log "not installed" and the API still serves.
 
 ## Testing
 ```bash
 pipenv run pytest tests/
 ```
+All current tests (`tests/test_sensor.py`) are pure-function / no-hardware, following
+`tempest_weather/tests/test_display.py`'s convention.
 
-## CI/CD (Raspberry Pi production only)
+## CI/CD (Raspberry Pi production only, not yet built)
 
-Port `scripts/cicd_update.py` + `scripts/run_cicd.sh` directly from `../tempest_weather` (or
-`../awning_protector`) — same stdlib-only polling script, same `ENVIRONMENT=production` gate, same
-`.cicd_disabled` pause file, same `logs/.last_run` interval gate. Only the service name and repo
-path change. See `../tempest_weather/CLAUDE.md#cicd-raspberry-pi-production-only` for the exact
-mechanics (cron entry, sudoers prerequisite, deploy sequence) to replicate here. The `pi-autoupdate`
-skill can also generate/refactor this scaffolding directly.
+Use the `pi-autoupdate` skill's Create path directly: copy `templates/cicd_update.py`,
+`run_cicd.sh`, `run_cicd_boot.sh` verbatim (config-driven via `.env` — `CICD_DEPLOY_MODE=systemd`,
+`CICD_SERVICE_NAME`, `CICD_GIT_BRANCH`, `CICD_INTERVAL_MINUTES` — no kiosk-reload logic needed,
+this project has no browser component). See
+`../tempest_weather/CLAUDE.md#cicd-raspberry-pi-production-only` and
+`../awning_protector/CLAUDE.md#cicd-raspberry-pi-production-only` for the exact mechanics (cron
+entry, sudoers prerequisite, deploy sequence, `.cicd_disabled` pause file) to replicate here.
 
 **Sudoers prerequisite** (once implemented) — required in `/etc/sudoers.d/uv-sensor`:
 ```
 mcdomx ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart uv-sensor
 ```
 
-**Cron entry (Pi, as `mcdomx`)**:
+**Cron entries (Pi, as `mcdomx`)**:
 ```
 * * * * * ENVIRONMENT=production /usr/bin/python3 /home/mcdomx/uv_sensor/scripts/cicd_update.py
+@reboot /home/mcdomx/uv_sensor/scripts/run_cicd_boot.sh
 ```
 
-## Environment Variables (planned, `.env`)
+## Environment Variables (`.env`)
 ```
-UV_SENSOR_PORT           # host port for docker-compose
+UV_SENSOR_PORT           # host port for the FastAPI service (default: 8768)
+UV_SENSOR_I2C_PORT       # I2C bus number for the LTR390-UV (default: 1)
+UV_SENSOR_POLL_SECONDS   # sensor polling interval in seconds (default: 2)
 LCD_ENABLED              # I2C LCD: auto (default) | true | false
 LCD_I2C_ADDRESS          # LCD I2C address (default: 0x27; some modules use 0x3f)
 LCD_I2C_PORT             # I2C bus number (default: 1)
 LCD_UPDATE_SECONDS       # LCD refresh interval in seconds (default: 5)
-CICD_INTERVAL_MINUTES    # polling interval for CI/CD script in minutes (default: 15)
+CICD_DEPLOY_MODE         # not yet built — will be "systemd"
+CICD_GIT_BRANCH          # not yet built — deploy branch (default: main)
+CICD_INTERVAL_MINUTES    # not yet built — polling interval for CI/CD script in minutes (default: 15)
+CICD_SERVICE_NAME        # not yet built — systemd service name (uv-sensor)
 ```
-
-## Open Questions / Decisions Needed
-- Exact LTR390-UV I2C register map / read routine (Waveshare wiki vs. datasheet) — not yet
-  researched in this repo.
-- Whether the LTR390-UV shares the LCD's I2C bus/address space cleanly (need to confirm no address
-  conflict once hardware is in hand).
-- Service/container port number (siblings use 8765–8767; pick the next free one).
