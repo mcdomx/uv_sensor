@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Status: in progress.** See `STATUS.md`/`PLAN.md` for current sprint. Sprints 0–1 (scaffolding,
-> sensor driver) are done; API, LCD display, hardware docs, and CI/CD are not yet built.
+> **Status: in progress.** See `STATUS.md`/`PLAN.md` for current sprint. Sprints 0–3 (scaffolding,
+> sensor driver, API, LCD display) are done; hardware docs and CI/CD are not yet built.
 
 ## Purpose
 Local HTTP API service, running on a Raspberry Pi Zero, that reads UV index/ambient-light data from
@@ -26,8 +26,8 @@ LCD display.
 ```
 app/
   sensor.py     # LTR390-UV I2C driver: reads UV index / ambient light, in-memory state, polling loop [done]
-  api.py        # FastAPI app, lifespan (starts sensor poller + display), REST endpoints [not built]
-  display.py    # optional I2C 1602 LCD status display (no-op if absent) — port from tempest_weather [not built]
+  api.py        # FastAPI app, lifespan (starts sensor poller + display), REST endpoints [done]
+  display.py    # optional I2C 1602 LCD status display (no-op if absent) — port from tempest_weather [done]
 main.py         # uvicorn entry point, port 8768
 deploy/
   uv-sensor.service        # systemd unit for production Pi deployment [not built]
@@ -63,15 +63,17 @@ The driver hardcodes Gain=18x / Resolution=20-bit(400ms) at init (`MAIN_CTRL_UVS
 constants for that exact config (`UV_SENSITIVITY = 2300.0` counts/UVI; lux via
 `0.6 * raw_als / (18 * 4)`) rather than a runtime-configurable gain/resolution with scaling math.
 
-**Display pattern (to reuse)**: Port `tempest_weather/app/display.py` as-is where possible — same
+**Display pattern** (`app/display.py`, done): ported from `tempest_weather/app/display.py` — same
 Hosyond PCF8574 LCD, same guarded-import (`RPLCD` optional), same "never raise into the caller"
-contract. Replace the weather-specific `format_lines()` body with UV index / lux / sensor-health
-fields; keep `LCD_ENABLED` / `LCD_I2C_ADDRESS` / `LCD_I2C_PORT` / `LCD_UPDATE_SECONDS` env vars.
+contract, same `LCD_ENABLED`/`LCD_I2C_ADDRESS`/`LCD_I2C_PORT`/`LCD_UPDATE_SECONDS` env vars.
+`format_lines()` shows UV index + status (`OK`/`STALE`/`NO DATA`, based on reading age vs.
+`_STALE_AFTER_S`) on line 1, ambient light + last-reading time on line 2.
 
-**API pattern (to build)**: FastAPI `lifespan` starts `sensor.start_sensor()` then attempts
+**API pattern** (`app/api.py`, done): FastAPI `lifespan` starts `sensor.start_sensor()` then attempts
 `start_display()` inside a try/except so a missing/failed LCD never blocks the API from serving —
 same as `tempest_weather/app/api.py`'s `lifespan`. Endpoints: `/health`, `/uv/latest`, `/uv/stream`
-(SSE, via `app/sensor.py`'s `subscribe`/`unsubscribe`).
+(SSE, via `app/sensor.py`'s `subscribe`/`unsubscribe`). Verified live on macOS (server boots,
+`/health` and `/uv/latest` respond correctly with no hardware attached).
 
 ## Hardware
 - Raspberry Pi Zero (I2C bus enabled via `raspi-config`)

@@ -3,17 +3,19 @@
 Last updated: 2026-07-02
 
 ## Current Sprint
-Sprint 1 — LTR390-UV Sensor Driver (in progress, core driver done)
+Sprint 4 — Hardware Setup Docs (next up)
 
 ## Done
 - Sprint 0: Pipfile, .gitignore, .env/.env.example, conftest.py, main.py stub, README/PLAN/STATUS.md,
   git init + commits (local only — GitHub repo creation/push deferred, awaiting user confirmation)
 - Sprint 1: `app/sensor.py` (LTR390-UV register driver + state store), `tests/test_sensor.py`
-  (6 tests, all passing, no hardware required)
+- Sprint 2: `app/api.py` (`/health`, `/uv/latest`, `/uv/stream` SSE), `tests/test_api.py` — verified
+  live on macOS (`pipenv run python main.py`, curl'd both endpoints)
+- Sprint 3: `app/display.py` (ported from tempest_weather, UV/lux/status 16x2 layout),
+  `tests/test_display.py` — built alongside Sprint 2 since `api.py`'s lifespan depends on it
+- All 14 tests passing (`pipenv run pytest tests/`), hardware-free
 
 ## Not Started
-- Sprint 2: FastAPI service
-- Sprint 3: LCD display
 - Sprint 4: Hardware setup docs
 - Sprint 5: CI/CD auto-deploy
 - Sprint 6: End-to-end Pi bring-up
