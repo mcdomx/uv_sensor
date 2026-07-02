@@ -22,6 +22,10 @@ LCD display.
   lockfile marker and avoids the bug.
 - **No Docker** — systemd-only deployment (Pi Zero is resource-constrained; the sibling projects'
   Docker paths aren't actually used in production either).
+- **`pydantic` pinned to `<2`** in `Pipfile` — pydantic v2's `pydantic-core` is a Rust extension
+  with no prebuilt wheel for the Pi Zero's architecture, forcing a source build that can hang for
+  30–60+ minutes (or worse, thrash swap) on a Pi Zero's single weak core and 512MB RAM. Pydantic v1
+  is pure Python and installs instantly; FastAPI supports both.
 
 ## Architecture
 

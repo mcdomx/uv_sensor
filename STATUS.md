@@ -3,7 +3,26 @@
 Last updated: 2026-07-02
 
 ## Current Sprint
-Sprint 6 — End-to-End Pi Bring-Up (next up; requires physical hardware)
+Sprint 6 — End-to-End Pi Bring-Up (in progress on physical hardware)
+
+## Sprint 6 Progress / Issues Hit So Far
+- SSH "Connection refused" on first boot — just needed to wait for the Pi Zero to finish first-boot
+  setup (slow single-core CPU); resolved.
+- I2C wiring question: sharing pins 3/5 (SDA/SCL) between the sensor and LCD is correct/required
+  (I2C is a shared bus — addresses distinguish devices, not pins); clarified in `README-PI.md`.
+  Also clarified the sensor's unused `INT` pin is safe to leave disconnected.
+- `uv-sensor.service` crash-looping with `ModuleNotFoundError: No module named 'uvicorn'` — the
+  systemd unit's hardcoded `.venv/bin/python` didn't have deps installed; root cause was
+  `PIPENV_VENV_IN_PROJECT=1` not being set for the `pipenv install --deploy` that created it.
+- `pipenv install --deploy` then appeared to hang at "Installing dependencies from Pipfile.lock" —
+  confirmed via `top` it was actively burning CPU, not truly stuck: pydantic v2's `pydantic-core`
+  (Rust) has no prebuilt wheel for this Pi's architecture, forcing an extremely slow source build.
+  User couldn't resize swap to help it along, so **fixed at the source**: pinned `pydantic = "<2"`
+  in `Pipfile` (pure-Python, no Rust build). Verified locally on macOS: `pipenv lock` resolves
+  cleanly with `pydantic-core` no longer present at all, `pydantic==1.10.26` locked instead, all 14
+  tests pass, server boots and responds correctly on `/health` and `/uv/latest`.
+  **Next step for the user**: re-run `pipenv install --deploy` on the Pi after pulling this fix —
+  should now install in seconds instead of hanging.
 
 ## Done
 - Sprint 0: Pipfile, .gitignore, .env/.env.example, conftest.py, main.py stub, README/PLAN/STATUS.md,

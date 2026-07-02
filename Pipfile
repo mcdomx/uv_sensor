@@ -6,6 +6,7 @@ name = "pypi"
 [packages]
 python-dotenv = "*"
 fastapi = "*"
+pydantic = "<2"
 uvicorn = {extras = ["standard"]}
 RPLCD = {version = "*", sys_platform = "== 'linux'"}
 smbus2 = {version = "*", sys_platform = "== 'linux'"}
