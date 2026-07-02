@@ -117,6 +117,10 @@ Both devices share I2C bus 1 on the Pi's 40-pin header — no address conflict (
 
 > Check your specific Waveshare module's silkscreen/manual for the VCC voltage — most LTR390-UV
 > breakouts are 3.3V-only; do not feed 5V into VCC unless the module explicitly supports it.
+>
+> Some breakouts expose a 5th `INT` pin (hardware interrupt on a threshold crossing). `app/sensor.py`
+> polls on a fixed interval and never enables the chip's interrupt registers, so `INT` is unused —
+> leave it unconnected.
 
 ### Hosyond I2C 1602 LCD (PCF8574 backpack)
 
