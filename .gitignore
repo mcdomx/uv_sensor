@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+*.egg-info/
+dist/
+build/
+.DS_Store
+.cicd_disabled
+logs/.last_run
