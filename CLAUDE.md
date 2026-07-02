@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Status: in progress.** See `STATUS.md`/`PLAN.md` for current sprint. Sprints 0–3 (scaffolding,
-> sensor driver, API, LCD display) are done; hardware docs and CI/CD are not yet built.
+> **Status: in progress.** See `STATUS.md`/`PLAN.md` for current sprint. Sprints 0–4 (scaffolding,
+> sensor driver, API, LCD display, hardware docs) are done; CI/CD scripts are not yet built.
 
 ## Purpose
 Local HTTP API service, running on a Raspberry Pi Zero, that reads UV index/ambient-light data from
@@ -82,9 +82,11 @@ same as `tempest_weather/app/api.py`'s `lifespan`. Endpoints: `/health`, `/uv/la
   `tempest_weather`'s display; see `tempest_weather/README-LCD.md` and
   `README-LCD-RPI-Connections.png` for wiring reference. No address conflict with the sensor —
   both can share I2C bus 1.
-- `README-PI.md` (to write) should cover: enabling I2C, wiring both devices onto the same I2C bus,
-  confirming both are visible via `i2cdetect -y 1`, and Pi OS setup — following the structure of
-  `tempest_weather/README-PI.md`
+- `README-PI.md` (done) covers: SD flash, SSH, prerequisites (with a flagged Python 3.9 vs. Pi OS
+  Bookworm's 3.11 mismatch risk — resolve before Sprint 6), wiring both devices onto I2C bus 1,
+  confirming both are visible via `i2cdetect -y 1` (`53` + `27`/`3f`), permissions, systemd install,
+  and CI/CD setup (commands written ahead of Sprint 5's actual scripts, matching the sibling
+  projects' documented mechanics exactly)
 
 ## Running
 
@@ -102,6 +104,9 @@ pipenv run pytest tests/
 ```
 All current tests (`tests/test_sensor.py`) are pure-function / no-hardware, following
 `tempest_weather/tests/test_display.py`'s convention.
+
+See `README-PI.md` for the full Pi hardware bring-up (flash, wiring, `i2cdetect` verification,
+systemd install, CI/CD setup, troubleshooting).
 
 ## CI/CD (Raspberry Pi production only, not yet built)
 

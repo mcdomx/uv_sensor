@@ -3,7 +3,7 @@
 Last updated: 2026-07-02
 
 ## Current Sprint
-Sprint 4 — Hardware Setup Docs (next up)
+Sprint 5 — CI/CD Auto-Deploy (next up)
 
 ## Done
 - Sprint 0: Pipfile, .gitignore, .env/.env.example, conftest.py, main.py stub, README/PLAN/STATUS.md,
@@ -13,11 +13,14 @@ Sprint 4 — Hardware Setup Docs (next up)
   live on macOS (`pipenv run python main.py`, curl'd both endpoints)
 - Sprint 3: `app/display.py` (ported from tempest_weather, UV/lux/status 16x2 layout),
   `tests/test_display.py` — built alongside Sprint 2 since `api.py`'s lifespan depends on it
+- Sprint 4: `README-PI.md` (flash, prereqs, wiring for both I2C devices, systemd install, CI/CD
+  setup steps, troubleshooting) — flags a Python 3.9 vs. Pi OS Bookworm 3.11 version risk to
+  resolve during Sprint 6
 - All 14 tests passing (`pipenv run pytest tests/`), hardware-free
 
 ## Not Started
-- Sprint 4: Hardware setup docs
-- Sprint 5: CI/CD auto-deploy
+- Sprint 5: CI/CD auto-deploy scripts (README-PI.md's CI/CD section is already written; this sprint
+  just needs to make `scripts/cicd_update.py` etc. match it)
 - Sprint 6: End-to-end Pi bring-up
 
 ## Open Questions
