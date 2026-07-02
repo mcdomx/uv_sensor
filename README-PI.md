@@ -129,7 +129,19 @@ Both devices share I2C bus 1 on the Pi's 40-pin header — no address conflict (
 
 > The 1602 needs **5V** on VCC for a usable backlight/contrast. SDA/SCL are 3.3V logic from the Pi;
 > the PCF8574 backpack tolerates this fine. Both devices' SDA/SCL lines land on the same two GPIO
-> pins (3 and 5) — this is normal for I2C, which is a shared bus; do not wire them to different pins.
+> pins (3 and 5) — this is normal for I2C, which is a shared *bus*: every device wires to the same
+> SDA/SCL lines, and it's the I2C **address** (`0x53` for the sensor, `0x27`/`0x3f` for the LCD)
+> that lets the Pi tell them apart, not the pins. Do not move either device to different GPIO pins.
+>
+> **Physically**, the Pi's 40-pin header only has one hole per pin, so you can't plug two separate
+> jumper wires into pin 3 (or pin 5) directly. To join both devices' SDA wires (and both SCL wires)
+> onto the Pi's single pin 3 / pin 5, either:
+> - run one jumper from Pi pin 3 (and one from pin 5) to a breadboard rail, then branch both
+>   devices off that rail (easiest, no soldering, easiest to redo), or
+> - check whether your specific LTR390-UV/LCD breakout exposes a second pass-through SDA/SCL pin
+>   pair for daisy-chaining (check the silkscreen/manual — some Waveshare boards have this), or
+> - solder both devices' SDA wires together (and both SCL wires together) into a single wire back
+>   to the Pi, or use a small screw-terminal/I2C junction block to combine them.
 
 ### Enable I2C
 
