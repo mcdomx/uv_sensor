@@ -1,0 +1,19 @@
+[Unit]
+Description=UV Sensor Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mcdomx
+Group=mcdomx
+WorkingDirectory=/home/mcdomx/uv_sensor
+EnvironmentFile=/home/mcdomx/uv_sensor/.env
+ExecStart=/home/mcdomx/uv_sensor/.venv/bin/python main.py
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

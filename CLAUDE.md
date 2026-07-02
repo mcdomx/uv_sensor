@@ -2,8 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Status: in progress.** See `STATUS.md`/`PLAN.md` for current sprint. Sprints 0–4 (scaffolding,
-> sensor driver, API, LCD display, hardware docs) are done; CI/CD scripts are not yet built.
+> **Status: in progress.** See `STATUS.md`/`PLAN.md` for current sprint. Sprints 0–5 (scaffolding,
+> sensor driver, API, LCD display, hardware docs, CI/CD) are done, all locally. Only Sprint 6
+> (physical Pi bring-up) remains, plus creating/pushing the GitHub repo (deferred, awaiting
+> confirmation).
 
 ## Purpose
 Local HTTP API service, running on a Raspberry Pi Zero, that reads UV index/ambient-light data from
@@ -32,9 +34,9 @@ main.py         # uvicorn entry point, port 8768
 deploy/
   uv-sensor.service        # systemd unit for production Pi deployment [not built]
 scripts/
-  cicd_update.py           # CI/CD polling script (stdlib only) [not built]
-  run_cicd.sh              # executable wrapper; sets ENVIRONMENT=production [not built]
-  run_cicd_boot.sh         # @reboot wrapper; bypasses CICD_INTERVAL_MINUTES [not built]
+  cicd_update.py           # CI/CD polling script (stdlib only) [done]
+  run_cicd.sh              # executable wrapper; sets ENVIRONMENT=production [done]
+  run_cicd_boot.sh         # @reboot wrapper; bypasses CICD_INTERVAL_MINUTES [done]
 tests/          # pytest test suite
 conftest.py     # adds project root to sys.path for test imports
 README-PI.md    # Raspberry Pi hardware + OS setup instructions [not built]
@@ -108,15 +110,14 @@ All current tests (`tests/test_sensor.py`) are pure-function / no-hardware, foll
 See `README-PI.md` for the full Pi hardware bring-up (flash, wiring, `i2cdetect` verification,
 systemd install, CI/CD setup, troubleshooting).
 
-## CI/CD (Raspberry Pi production only, not yet built)
+## CI/CD (Raspberry Pi production only)
 
-Use the `pi-autoupdate` skill's Create path directly: copy `templates/cicd_update.py`,
-`run_cicd.sh`, `run_cicd_boot.sh` verbatim (config-driven via `.env` — `CICD_DEPLOY_MODE=systemd`,
-`CICD_SERVICE_NAME`, `CICD_GIT_BRANCH`, `CICD_INTERVAL_MINUTES` — no kiosk-reload logic needed,
-this project has no browser component). See
-`../tempest_weather/CLAUDE.md#cicd-raspberry-pi-production-only` and
-`../awning_protector/CLAUDE.md#cicd-raspberry-pi-production-only` for the exact mechanics (cron
-entry, sudoers prerequisite, deploy sequence, `.cicd_disabled` pause file) to replicate here.
+Generated via the `pi-autoupdate` skill's Create path: `scripts/cicd_update.py`, `run_cicd.sh`,
+`run_cicd_boot.sh` are copied verbatim from the skill's templates (config-driven via `.env` —
+`CICD_DEPLOY_MODE=systemd`, `CICD_SERVICE_NAME`, `CICD_GIT_BRANCH`, `CICD_INTERVAL_MINUTES` — no
+kiosk-reload logic, this project has no browser component). `deploy/uv-sensor.service` is filled in
+from the skill's systemd template. Sanity-checked locally: running the script outside
+`ENVIRONMENT=production` logs and exits 0 without touching git or systemd.
 
 **Sudoers prerequisite** (once implemented) — required in `/etc/sudoers.d/uv-sensor`:
 ```
@@ -138,8 +139,8 @@ LCD_ENABLED              # I2C LCD: auto (default) | true | false
 LCD_I2C_ADDRESS          # LCD I2C address (default: 0x27; some modules use 0x3f)
 LCD_I2C_PORT             # I2C bus number (default: 1)
 LCD_UPDATE_SECONDS       # LCD refresh interval in seconds (default: 5)
-CICD_DEPLOY_MODE         # not yet built — will be "systemd"
-CICD_GIT_BRANCH          # not yet built — deploy branch (default: main)
-CICD_INTERVAL_MINUTES    # not yet built — polling interval for CI/CD script in minutes (default: 15)
-CICD_SERVICE_NAME        # not yet built — systemd service name (uv-sensor)
+CICD_DEPLOY_MODE         # deploy mode for scripts/cicd_update.py (systemd)
+CICD_GIT_BRANCH          # deploy branch (default: main)
+CICD_INTERVAL_MINUTES    # polling interval for CI/CD script in minutes (default: 15)
+CICD_SERVICE_NAME        # systemd service name (uv-sensor)
 ```
