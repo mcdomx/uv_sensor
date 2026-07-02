@@ -7,7 +7,8 @@ Sprint 6 — End-to-End Pi Bring-Up (next up; requires physical hardware)
 
 ## Done
 - Sprint 0: Pipfile, .gitignore, .env/.env.example, conftest.py, main.py stub, README/PLAN/STATUS.md,
-  git init + commits (local only — GitHub repo creation/push deferred, awaiting user confirmation)
+  git init + commits. Pushed to https://github.com/mcdomx/uv_sensor (public, matching
+  tempest_weather/awning_protector).
 - Sprint 1: `app/sensor.py` (LTR390-UV register driver + state store), `tests/test_sensor.py`
 - Sprint 2: `app/api.py` (`/health`, `/uv/latest`, `/uv/stream` SSE), `tests/test_api.py` — verified
   live on macOS (`pipenv run python main.py`, curl'd both endpoints)
@@ -26,7 +27,6 @@ Sprint 6 — End-to-End Pi Bring-Up (next up; requires physical hardware)
   cannot be done in this environment
 
 ## Open Questions
-- GitHub repo creation/push: asked user, no response yet — deferred, not blocking further local work.
 - Local pipenv (2025.0.4) has a bug with tempest_weather-style `markers = "..."` Pipfile syntax;
   worked around with pipenv's `sys_platform = "== 'linux'"` shorthand (see CLAUDE.md Stack section).
 - Python 3.9 (pinned in `Pipfile`) vs. likely Pi OS Bookworm default of 3.11 — needs reconciling on
