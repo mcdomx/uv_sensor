@@ -7,7 +7,7 @@ name = "pypi"
 python-dotenv = "*"
 fastapi = "*"
 pydantic = "<2"
-uvicorn = {extras = ["standard"]}
+uvicorn = "*"
 RPLCD = {version = "*", sys_platform = "== 'linux'"}
 smbus2 = {version = "*", sys_platform = "== 'linux'"}
 

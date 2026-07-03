@@ -27,6 +27,11 @@ LCD display.
   with no prebuilt wheel for the Pi Zero's architecture, forcing a source build that can hang for
   30–60+ minutes (or worse, thrash swap) on a Pi Zero's single weak core and 512MB RAM. Pydantic v1
   is pure Python and installs instantly; FastAPI supports both.
+- **`uvicorn` installed plain, without the `[standard]` extra** — that extra pulls in `watchfiles`
+  (Rust, same class of problem as `pydantic-core`) plus `uvloop`/`httptools` (C extensions) and
+  `websockets`, none of which this project needs (no `--reload` in production, no uvloop-level
+  performance needed for a single Pi Zero's local API, no websockets — SSE is plain HTTP streaming).
+  Plain `uvicorn` uses its pure-Python asyncio loop + `h11`, avoiding compiled deps entirely.
 
 ## Architecture
 

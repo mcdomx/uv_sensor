@@ -31,6 +31,17 @@ Sprint 6 — End-to-End Pi Bring-Up (in progress on physical hardware)
   macOS. **Next step for the user**: `git pull`, then `PIPENV_VENV_IN_PROJECT=1 pipenv lock &&
   pipenv install --deploy` on the Pi (per README-PI.md step 6) to regenerate the lock using the
   Pi's real 3.13 interpreter.
+- Install still failing/slow after both fixes above. User asked whether dropping pipenv for plain
+  pip would help — no, that wouldn't fix a missing-wheel/source-build problem, since pip hits the
+  same compile. Real suspect: `uvicorn[standard]` (the `extras = ["standard"]`) also pulls in
+  `watchfiles` (Rust, same class of issue as pydantic-core) plus `uvloop`/`httptools` (C
+  extensions) and `websockets` — none needed for this project (no `--reload`, no uvloop-level
+  perf need on a single Pi Zero, SSE isn't websockets). Switched to plain `uvicorn = "*"`. Verified
+  locally: lockfile no longer contains `watchfiles`/`uvloop`/`httptools`/`websockets` at all, all 14
+  tests pass, server boots and serves `/health`/`/uv/latest` correctly.
+  **Next step for the user**: `git pull`, `rm -rf .venv`, `PIPENV_VENV_IN_PROJECT=1 pipenv lock &&
+  pipenv install --deploy` again. If still slow/failing after this, we're out of Rust/C-extension
+  suspects in our own direct deps — next step would be getting the actual pip/pipenv error text.
 
 ## Done
 - Sprint 0: Pipfile, .gitignore, .env/.env.example, conftest.py, main.py stub, README/PLAN/STATUS.md,
