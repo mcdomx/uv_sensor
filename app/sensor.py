@@ -34,14 +34,21 @@ REG_MAIN_STATUS = 0x07
 REG_ALSDATA = 0x0D
 REG_UVSDATA = 0x10
 
-MAIN_CTRL_UVS_MODE = 0x0A  # enable (bit1) + UVS mode select (bit3)
+MAIN_CTRL_ALS_MODE = 0x02  # enable (bit1) + ALS mode select (bit3=0)
+MAIN_CTRL_UVS_MODE = 0x0A  # enable (bit1) + UVS mode select (bit3=1)
 MEAS_RATE_20BIT_500MS = 0x04  # resolution=20-bit (bits 6:4 = 0) + rate=500ms (bits 2:0 = 4)
 GAIN_18X = 4
 
+# MAIN_STATUS bit 3: set once the current mode's conversion has completed.
+STATUS_DATA_READY = 0x08
+DATA_READY_TIMEOUT_S = 1.0
+MODE_SWITCH_SETTLE_S = 0.03
+
 # Lite-On's reference sensitivity constants, valid only at Gain=18x /
-# Resolution=20-bit(400ms) — the fixed config this driver always writes at
-# init. Different gain/resolution combos require rescaling these constants;
-# since the driver hardcodes the config, they're fixed here instead.
+# Resolution=20-bit(400ms) — the fixed MEAS_RATE/GAIN config this driver
+# always writes at init. Different gain/resolution combos require rescaling
+# these constants; since the driver hardcodes the config, they're fixed here
+# instead.
 UV_SENSITIVITY = 2300.0
 ALS_GAIN_FACTOR = 18
 ALS_INT_FACTOR = 4  # 20-bit (400ms) integration relative to a 100ms baseline
@@ -68,13 +75,35 @@ def _init_bus(port: int):
         raise RuntimeError(f"LTR390-UV not detected (PART_ID=0x{part_id:02x})")
     bus.write_byte_data(I2C_ADDRESS, REG_MEAS_RATE, MEAS_RATE_20BIT_500MS)
     bus.write_byte_data(I2C_ADDRESS, REG_GAIN, GAIN_18X)
-    bus.write_byte_data(I2C_ADDRESS, REG_MAIN_CTRL, MAIN_CTRL_UVS_MODE)
     return bus
 
 
+def _wait_for_data_ready(bus, timeout_s: float = DATA_READY_TIMEOUT_S) -> None:
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        if bus.read_byte_data(I2C_ADDRESS, REG_MAIN_STATUS) & STATUS_DATA_READY:
+            return
+        time.sleep(0.01)
+    raise RuntimeError("LTR390-UV data not ready within timeout")
+
+
+def _read_channel(bus, mode_ctrl: int, data_reg: int) -> int:
+    """Switch to the given mode, wait for a fresh conversion, and read its data register.
+
+    ALS and UVS share a single ADC on this chip (selected via MAIN_CTRL's mode
+    bit) — they cannot be measured simultaneously. Reading a channel's data
+    register while the other mode is active just returns stale/unrefreshed
+    data, so every read here re-selects the mode first.
+    """
+    bus.write_byte_data(I2C_ADDRESS, REG_MAIN_CTRL, mode_ctrl)
+    time.sleep(MODE_SWITCH_SETTLE_S)
+    _wait_for_data_ready(bus)
+    return _read_24(bus, data_reg)
+
+
 def _read_reading(bus) -> dict:
-    raw_uvs = _read_24(bus, REG_UVSDATA)
-    raw_als = _read_24(bus, REG_ALSDATA)
+    raw_uvs = _read_channel(bus, MAIN_CTRL_UVS_MODE, REG_UVSDATA)
+    raw_als = _read_channel(bus, MAIN_CTRL_ALS_MODE, REG_ALSDATA)
     return {
         "uv_index": _to_uv_index(raw_uvs),
         "illuminance_lux": _to_lux(raw_als),

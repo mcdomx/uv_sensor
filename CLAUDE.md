@@ -42,14 +42,14 @@ app/
   display.py    # optional I2C 1602 LCD status display (no-op if absent) — port from tempest_weather [done]
 main.py         # uvicorn entry point, port 8768
 deploy/
-  uv-sensor.service        # systemd unit for production Pi deployment [not built]
+  uv-sensor.service        # systemd unit for production Pi deployment [done]
 scripts/
   cicd_update.py           # CI/CD polling script (stdlib only) [done]
   run_cicd.sh              # executable wrapper; sets ENVIRONMENT=production [done]
   run_cicd_boot.sh         # @reboot wrapper; bypasses CICD_INTERVAL_MINUTES [done]
 tests/          # pytest test suite
 conftest.py     # adds project root to sys.path for test imports
-README-PI.md    # Raspberry Pi hardware + OS setup instructions [not built]
+README-PI.md    # Raspberry Pi hardware + OS setup instructions [done]
 ```
 
 **Sensor pattern** (`app/sensor.py`, done): raw I2C register driver over `smbus2` for the Lite-On
@@ -66,14 +66,26 @@ Register map (I2C address `0x53`):
 | `MEAS_RATE` | `0x04` | resolution (bits 6:4) + measurement interval (bits 2:0) |
 | `GAIN` | `0x05` | ALS/UVS gain |
 | `PART_ID` | `0x06` | device ID — read once at init to confirm the sensor is present |
-| `MAIN_STATUS` | `0x07` | data-ready bit (unused — driver just sleeps the poll interval) |
+| `MAIN_STATUS` | `0x07` | data-ready bit (bit 3) — polled after each mode switch |
 | `ALSDATA` | `0x0D`–`0x0F` | 3-byte little-endian ambient light reading |
 | `UVSDATA` | `0x10`–`0x12` | 3-byte little-endian UV reading |
 
-The driver hardcodes Gain=18x / Resolution=20-bit(400ms) at init (`MAIN_CTRL_UVS_MODE`,
-`MEAS_RATE_20BIT_500MS`, `GAIN_18X` in `app/sensor.py`) and uses Lite-On's reference sensitivity
-constants for that exact config (`UV_SENSITIVITY = 2300.0` counts/UVI; lux via
-`0.6 * raw_als / (18 * 4)`) rather than a runtime-configurable gain/resolution with scaling math.
+**ALS and UVS share one ADC and cannot be measured simultaneously** — `MAIN_CTRL`'s mode bit
+selects which channel is actively converting; reading the other channel's data register while a
+mode is active returns stale/unrefreshed data (confirmed against Adafruit's reference driver, which
+switches mode and polls `MAIN_STATUS`'s data-ready bit before every read). `_read_reading()`
+therefore alternates: switch to UVS mode → wait for data-ready → read `UVSDATA`, then switch to ALS
+mode → wait for data-ready → read `ALSDATA`, every poll cycle (`_read_channel()` in
+`app/sensor.py`). An earlier version wrote `MAIN_CTRL` once at init and read both registers per
+cycle without switching — that left ALS permanently unmeasured (near-zero illuminance regardless of
+actual light) since the chip never left UVS mode.
+
+The driver hardcodes Gain=18x / Resolution=20-bit(400ms) at init (`MEAS_RATE_20BIT_500MS`,
+`GAIN_18X` in `app/sensor.py`) and uses Lite-On's reference sensitivity constants for that exact
+config (`UV_SENSITIVITY = 2300.0` counts/UVI; lux via `0.6 * raw_als / (18 * 4)`) rather than a
+runtime-configurable gain/resolution with scaling math. Note: indoors, a near-zero UV index is
+*expected* and correct — typical indoor lighting (LED/fluorescent) emits negligible UV; this isn't
+a scaling bug. Direct sunlight is needed to see a meaningful UV index.
 
 **Display pattern** (`app/display.py`, done): ported from `tempest_weather/app/display.py` — same
 Hosyond PCF8574 LCD, same guarded-import (`RPLCD` optional), same "never raise into the caller"

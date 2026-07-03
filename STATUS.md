@@ -42,12 +42,29 @@ Sprint 6 — End-to-End Pi Bring-Up (in progress on physical hardware)
   **Next step for the user**: `git pull`, `rm -rf .venv`, `PIPENV_VENV_IN_PROJECT=1 pipenv lock &&
   pipenv install --deploy` again. If still slow/failing after this, we're out of Rust/C-extension
   suspects in our own direct deps — next step would be getting the actual pip/pipenv error text.
+- Install succeeded (confirmed via a shared error log showing `uvloop`'s C build getting OOM-killed
+  mid-compile, from *before* the uvicorn[standard] fix landed — validated the diagnosis).
+- Reported bug: UV index and illuminance readings both very low via the API. Root cause: **ALS and
+  UVS share a single ADC and are mutually exclusive modes** on the LTR-390UV-01 (confirmed against
+  Adafruit's CircuitPython driver) — the original driver set `MAIN_CTRL` to UVS mode once at init
+  and then read both `UVSDATA`/`ALSDATA` every cycle without ever switching modes, so ALS was never
+  actually measured (permanently near-zero illuminance) and UV reads may have been stale depending
+  on timing. Fixed: `app/sensor.py`'s `_read_reading()` now alternates — switch to UVS, poll
+  `MAIN_STATUS`'s data-ready bit, read `UVSDATA`; switch to ALS, poll data-ready, read `ALSDATA` —
+  every poll cycle. Added `tests/test_sensor.py::test_read_reading_alternates_modes_per_channel`
+  (fake bus asserts each register is only read while its matching mode is active) and
+  `test_wait_for_data_ready_times_out`. All 16 tests pass; server still boots correctly.
+  Also worth noting: a near-zero UV index *indoors* is expected/correct (indoor lighting emits
+  negligible UV) — not a scaling bug on its own; direct sunlight is needed to see it respond.
+  **Next step for the user**: `git pull` and restart the service; check `/uv/latest` again,
+  ideally with the sensor near a bright light or in sunlight for a visible lux/UV response.
 
 ## Done
 - Sprint 0: Pipfile, .gitignore, .env/.env.example, conftest.py, main.py stub, README/PLAN/STATUS.md,
   git init + commits. Pushed to https://github.com/mcdomx/uv_sensor (public, matching
   tempest_weather/awning_protector).
 - Sprint 1: `app/sensor.py` (LTR390-UV register driver + state store), `tests/test_sensor.py`
+  (later fixed in Sprint 6 to alternate ALS/UVS modes — see below)
 - Sprint 2: `app/api.py` (`/health`, `/uv/latest`, `/uv/stream` SSE), `tests/test_api.py` — verified
   live on macOS (`pipenv run python main.py`, curl'd both endpoints)
 - Sprint 3: `app/display.py` (ported from tempest_weather, UV/lux/status 16x2 layout),
@@ -57,7 +74,7 @@ Sprint 6 — End-to-End Pi Bring-Up (in progress on physical hardware)
 - Sprint 5: `scripts/cicd_update.py`/`run_cicd.sh`/`run_cicd_boot.sh` (via `pi-autoupdate` skill,
   verbatim templates), `deploy/uv-sensor.service`, `logs/.gitkeep` — sanity-checked locally
   (non-production run logs and exits 0 without side effects)
-- All 14 tests passing (`pipenv run pytest tests/`), hardware-free
+- All 16 tests passing (`pipenv run pytest tests/`), hardware-free
 
 ## Not Started
 - Sprint 6: End-to-end Pi bring-up — requires physical Pi Zero + LTR390-UV + Hosyond LCD hardware,
