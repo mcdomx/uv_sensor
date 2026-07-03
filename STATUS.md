@@ -23,6 +23,14 @@ Sprint 6 — End-to-End Pi Bring-Up (in progress on physical hardware)
   tests pass, server boots and responds correctly on `/health` and `/uv/latest`.
   **Next step for the user**: re-run `pipenv install --deploy` on the Pi after pulling this fix —
   should now install in seconds instead of hanging.
+- Pi's actual Python turned out to be 3.13, not Bookworm's usual 3.11. Rather than installing/
+  removing Python versions on the Pi (risky on Debian, and would hit the same kind of slow
+  source-build pain as pydantic-core), updated `Pipfile`'s `[requires] python_version` to `3.13` to
+  match — same approach `tempest_weather` uses. Verified locally: `pipenv lock` resolves cleanly
+  (declares `python_version: 3.13` in the lock metadata), `pipenv install` + all 14 tests pass on
+  macOS. **Next step for the user**: `git pull`, then `PIPENV_VENV_IN_PROJECT=1 pipenv lock &&
+  pipenv install --deploy` on the Pi (per README-PI.md step 6) to regenerate the lock using the
+  Pi's real 3.13 interpreter.
 
 ## Done
 - Sprint 0: Pipfile, .gitignore, .env/.env.example, conftest.py, main.py stub, README/PLAN/STATUS.md,
@@ -34,8 +42,7 @@ Sprint 6 — End-to-End Pi Bring-Up (in progress on physical hardware)
 - Sprint 3: `app/display.py` (ported from tempest_weather, UV/lux/status 16x2 layout),
   `tests/test_display.py` — built alongside Sprint 2 since `api.py`'s lifespan depends on it
 - Sprint 4: `README-PI.md` (flash, prereqs, wiring for both I2C devices, systemd install, CI/CD
-  setup steps, troubleshooting) — flags a Python 3.9 vs. Pi OS Bookworm 3.11 version risk to
-  resolve during Sprint 6
+  setup steps, troubleshooting)
 - Sprint 5: `scripts/cicd_update.py`/`run_cicd.sh`/`run_cicd_boot.sh` (via `pi-autoupdate` skill,
   verbatim templates), `deploy/uv-sensor.service`, `logs/.gitkeep` — sanity-checked locally
   (non-production run logs and exits 0 without side effects)
@@ -48,5 +55,3 @@ Sprint 6 — End-to-End Pi Bring-Up (in progress on physical hardware)
 ## Open Questions
 - Local pipenv (2025.0.4) has a bug with tempest_weather-style `markers = "..."` Pipfile syntax;
   worked around with pipenv's `sys_platform = "== 'linux'"` shorthand (see CLAUDE.md Stack section).
-- Python 3.9 (pinned in `Pipfile`) vs. likely Pi OS Bookworm default of 3.11 — needs reconciling on
-  the actual Pi during Sprint 6 (see README-PI.md step 3).

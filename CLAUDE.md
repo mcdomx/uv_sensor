@@ -3,9 +3,8 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 > **Status: in progress.** See `STATUS.md`/`PLAN.md` for current sprint. Sprints 0–5 (scaffolding,
-> sensor driver, API, LCD display, hardware docs, CI/CD) are done, all locally. Only Sprint 6
-> (physical Pi bring-up) remains, plus creating/pushing the GitHub repo (deferred, awaiting
-> confirmation).
+> sensor driver, API, LCD display, hardware docs, CI/CD) are done and pushed to
+> https://github.com/mcdomx/uv_sensor. Sprint 6 (physical Pi bring-up) is in progress.
 
 ## Purpose
 Local HTTP API service, running on a Raspberry Pi Zero, that reads UV index/ambient-light data from
@@ -13,7 +12,9 @@ a Waveshare LTR390-UV sensor over I2C and shows the current reading on an attach
 LCD display.
 
 ## Stack
-- Python 3.9, FastAPI, uvicorn
+- Python 3.13 (matches the actual Pi's system Python — see `Pipfile`'s `[requires]`; not a hard
+  code dependency, just pinned to whatever's on the deploy target, same as `tempest_weather`),
+  FastAPI, uvicorn
 - Dependency management: `pipenv`
 - I2C: `smbus2` (sensor) + `RPLCD` (LCD), both Linux-only. **Note**: the `Pipfile` uses pipenv's
   `sys_platform = "== 'linux'"` shorthand key rather than tempest_weather's `markers = "sys_platform

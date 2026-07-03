@@ -59,11 +59,11 @@ Check the system Python version:
 python3 --version
 ```
 
-> **Note:** `Pipfile` pins `python_version = "3.9"`. Recent Raspberry Pi OS releases (Bookworm)
-> ship Python 3.11, not 3.9 — if `python3 --version` doesn't match, either install a Python 3.9
-> alongside it (e.g. via `pyenv`) or update `[requires] python_version` in `Pipfile` to match what's
-> actually on the Pi (this is what the sibling projects do — `tempest_weather`'s `Pipfile` pins
-> `3.13` to match its dev/deploy machines rather than forcing 3.9). Confirm this before Sprint 6.
+> **Note:** `Pipfile` pins `python_version = "3.13"` to match this Pi's actual system Python — don't
+> try to install/remove a different Python version to force a match. If your `python3 --version`
+> differs, update `[requires] python_version` in `Pipfile` to whatever your Pi actually has (same
+> approach `tempest_weather`'s `Pipfile` uses) rather than modifying the system Python; nothing in
+> this codebase depends on a specific Python version.
 
 ---
 
